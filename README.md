@@ -1,163 +1,232 @@
-# AWS Bedrock Knowledge Base with Aurora Serverless
+# **Intelligent Document Querying System**
 
-This project sets up an AWS Bedrock Knowledge Base integrated with an Aurora Serverless PostgreSQL database. It also includes scripts for database setup and file upload to S3.
+### **End-to-End RAG Pipeline Using AWS Bedrock, Aurora PostgreSQL Serverless, and Amazon S3**
 
-## Table of Contents
+**Udacity AWS AI Engineer Nanodegree – Capstone Project**
 
-1. [Project Overview](#project-overview)
-2. [Prerequisites](#prerequisites)
-3. [Project Structure](#project-structure)
-4. [Deployment Steps](#deployment-steps)
-5. [Using the Scripts](#using-the-scripts)
-6. [Customization](#customization)
-7. [Troubleshooting](#troubleshooting)
+## **Overview**
 
-## Project Overview
+This project implements a complete Retrieval-Augmented Generation (RAG) system that enables users to query heavy-machinery PDF specification sheets using natural language.
 
-This project consists of several components:
+It integrates:
 
-1. Stack 1 - Terraform configuration for creating:
-   - A VPC
-   - An Aurora Serverless PostgreSQL cluster
-   - s3 Bucket to hold documents
-   - Necessary IAM roles and policies
+* **Amazon Bedrock** (LLMs + Knowledge Bases)
+* **Aurora PostgreSQL Serverless** with pgvector
+* **Amazon S3** for document storage
+* **Terraform** for full infrastructure automation
+* **Streamlit** as an interactive front-end
+* **Python** for retrieval, prompt validation, and LLM orchestration
 
-2. Stack 2 - Terraform configuration for creating:
-   - A Bedrock Knowledge Base
-   - Necessary IAM roles and policies
+The system covers document ingestion, embedding, vector storage, retrieval, prompt safety validation, and grounded answer generation with source citations.
 
-3. A set of SQL queries to prepare the Postgres database for vector storage
-4. A Python script for uploading files to an s3 bucket
+## **Features**
 
-The goal is to create a Bedrock Knowledge Base that can leverage data stored in an Aurora Serverless database, with the ability to easily upload supporting documents to S3. This will allow us to ask the LLM for information from the documentation.
+### **End-to-End RAG Pipeline**
 
-## Prerequisites
+Embeds PDFs, stores vectors, retrieves relevant context, and generates grounded answers.
 
-Before you begin, ensure you have the following:
+### **Bedrock Knowledge Base Integration**
 
-- AWS CLI installed and configured with appropriate credentials
-- Terraform installed (version 0.12 or later)
-- Python 3.10 or later
-- pip (Python package manager)
+Managed ingestion, embedding, and semantic search with Aurora PostgreSQL as the vector store.
 
-## Project Structure
+### **Streamlit Chat Interface**
+
+User-friendly interface supporting model selection, KB ID configuration, and interactive responses.
+
+### **Prompt Safety Validator**
+
+Classifies user queries into categories (A–E), allowing only domain-relevant questions.
+
+### **Infrastructure as Code**
+
+VPC, Aurora, S3, IAM roles, and the Bedrock Knowledge Base are provisioned using Terraform.
+
+### **Document Source Citations**
+
+LLM answers include references to the retrieved S3 documents.
+
+## **Architecture**
 
 ```
-project-root/
+               ┌─────────────────────────┐
+               │        Streamlit         │
+               │       (User Query)       │
+               └─────────────┬───────────┘
+                             ▼
+                   Prompt Validation
+                             ▼
+               ┌─────────────────────────┐
+               │    Bedrock Knowledge    │
+               │          Base           │
+               └─────────────┬───────────┘
+                             ▼
+     S3 (PDFs) ─────► Embeddings ─────► Aurora PostgreSQL
+                             ▼
+                     Bedrock LLM (Claude)
+                             ▼
+                   Grounded Final Answer
+```
+
+---
+
+## **Project Structure**
+
+```
+project/
 │
-├── stack1
-|   ├── main.tf
-|   ├── outputs.tf
-|   └── variables.tf
-|
-├── stack2
-|   ├── main.tf
-|   ├── outputs.tf
-|   └── variables.tf
-|
-├── modules/
-│   ├── aurora_serverless/
-│   │   ├── main.tf
-│   │   ├── variables.tf
-│   │   └── outputs.tf
-│   └── bedrock_kb/
-│       ├── main.tf
-│       ├── variables.tf
-│       └── outputs.tf
+├── app.py                  # Streamlit UI
+├── bedrock_utils.py        # Retrieval, validation, LLM logic
+├── requirements.txt
+│
+├── stack1/                 # Terraform: VPC, Aurora, S3, IAM
+├── stack2/                 # Terraform: Knowledge Base
+├── modules/                # Terraform modules
 │
 ├── scripts/
-│   ├── aurora_sql.sql
-│   └── upload_to_s3.py
+│   ├── aurora_sql.sql      # pgvector schema & extensions
+│   └── upload_s3.py        # Upload PDFs to S3
 │
-├── spec-sheets/
-│   └── machine_files.pdf
-│
-└── README.md
+└── spec-sheets/            # PDF documents
 ```
 
-## Deployment Steps
+## **Getting Started**
 
-1. Clone this repository to your local machine.
+### **1. Clone the repository**
 
-2. Navigate to the project Stack 1. This stack includes VPC, Aurora servlerless and S3
+```bash
+git clone <your_repo_url>
+cd <your_repo>
+```
 
-3. Initialize Terraform:
-   ```
-   terraform init
-   ```
+### **2. Create a Python virtual environment**
 
-4. Review and modify the Terraform variables in `main.tf` as needed, particularly:
-   - AWS region
-   - VPC CIDR block
-   - Aurora Serverless configuration
-   - s3 bucket
+```bash
+python3 -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+```
 
-5. Deploy the infrastructure:
-   ```
-   terraform apply
-   ```
-   Review the planned changes and type "yes" to confirm.
+### **3. Deploy Stack 1 (VPC + Aurora + S3)**
 
-6. After the Terraform deployment is complete, note the outputs, particularly the Aurora cluster endpoint.
+```bash
+cd stack1
+terraform init
+terraform apply
+```
 
-7. Prepare the Aurora Postgres database. This is done by running the sql queries in the script/ folder. This can be done through Amazon RDS console and the Query Editor.
+Record the outputs:
 
-8. Navigate to the project Stack 2. This stack includes Bedrock Knowledgebase
+* Aurora endpoint
+* Aurora ARN
+* Secrets Manager ARN
+* S3 bucket name
 
-9. Initialize Terraform:
-   ```
-   terraform init
-   ```
+### **4. Prepare Aurora PostgreSQL**
 
-10. Use the values outputs of the stack 1 to modify the values in `main.tf` as needed:
-     - Bedrock Knowledgebase configuration
+Run:
 
-11. Deploy the infrastructure:
-      ```
-      terraform apply
-      ```
-      - Review the planned changes and type "yes" to confirm.
+```
+scripts/aurora_sql.sql
+```
 
+using **AWS RDS Query Editor**.
 
-12. Upload pdf files to S3, place your files in the `spec-sheets` folder and run:
-      ```
-      python scripts/upload_to_s3.py
-      ```
-      - Make sure to update the S3 bucket name in the script before running.
+### **5. Deploy Stack 2 (Bedrock Knowledge Base)**
 
-13. Sync the data source in the knowledgebase to make it available to the LLM.
+```bash
+cd ../stack2
+terraform init
+terraform apply
+```
 
-## Using the Scripts
+Record the **Knowledge Base ID**.
 
-### S3 Upload Script
+### **6. Upload PDFs to S3**
 
-The `upload_to_s3.py` script does the following:
-- Uploads all files from the `spec-sheets` folder to a specified S3 bucket
-- Maintains the folder structure in S3
+```bash
+python scripts/upload_s3.py
+```
 
-To use it:
-1. Update the `bucket_name` variable in the script with your S3 bucket name.
-2. Optionally, update the `prefix` variable if you want to upload to a specific path in the bucket.
-3. Run `python scripts/upload_to_s3.py`.
+### **7. Configure Streamlit**
 
-## Complete chat app
+Create:
 
-### Complete invoke model and knoweldge base code
-- Open the bedrock_utils.py file and the following functions:
-  - query_knowledge_base
-  - generate_response
+```
+.streamlit/secrets.toml
+```
 
-### Complete the prompt validation function
-- Open the bedrock_utils.py file and the following function:
-  - valid_prompt
+With:
 
-  Hint: categorize the user prompt
+```toml
+[aws]
+aws_access_key_id="YOUR_KEY"
+aws_secret_access_key="YOUR_SECRET"
+region="us-east-1"
+```
 
-## Troubleshooting
+### **8. Run the application**
 
-- If you encounter permissions issues, ensure your AWS credentials have the necessary permissions for creating all the resources.
-- For database connection issues, check that the security group allows incoming connections on port 5432 from your IP address.
-- If S3 uploads fail, verify that your AWS credentials have permission to write to the specified bucket.
-- For any Terraform errors, ensure you're using a compatible version and that all module sources are correctly specified.
+```bash
+streamlit run app.py
+```
 
-For more detailed troubleshooting, refer to the error messages and logs provided by Terraform and the Python scripts.
+## **Example Queries**
+
+### **Valid domain questions:**
+
+* What is the operating weight of the DT1000?
+* Which excavator has the largest bucket capacity?
+* What engine type does the X950 use?
+
+### **Invalid queries blocked by safety filter:**
+
+* Model architecture or internal operations (Category A)
+* Abusive or toxic content (Category B)
+* Non-machinery related topics (Category C)
+
+---
+
+## **Technology Stack**
+
+| Category           | Technologies                            |
+| ------------------ | --------------------------------------- |
+| **Cloud**          | Amazon Bedrock, Bedrock Knowledge Bases |
+| **Storage**        | Amazon S3                               |
+| **Database**       | Aurora PostgreSQL Serverless, pgvector  |
+| **Infrastructure** | Terraform                               |
+| **Programming**    | Python                                  |
+| **Frontend**       | Streamlit                               |
+| **Security**       | IAM, Secrets Manager                    |
+
+---
+
+## **Cleanup Instructions**
+
+To remove all AWS resources and prevent charges:
+
+```bash
+cd stack2
+terraform destroy
+```
+
+```bash
+cd ../stack1
+terraform destroy
+```
+
+## **Project Context**
+
+This project was developed as the final assignment for the **Udacity AWS AI Engineer Nanodegree**.
+
+It demonstrates mastery in:
+
+* Building RAG pipelines
+* Designing cloud-native AI systems
+* Vector database implementation
+* Prompt engineering and input validation
+* Infrastructure-as-Code
+* Full-stack AI application development
+
+## **License**
+
+This project is distributed under the **MIT License**.
